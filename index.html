@@ -1,0 +1,1258 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>Pi0 Attention 可视化 · Mock 推理报告 / Mock Inference Report</title>
+<style>
+/* ===== Reset & base ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --ink: #0f172a;
+  --sub: #334155;
+  --mute: #64748b;
+  --rule: #e2e8f0;
+  --bg: #f8fafc;
+  --paper: #ffffff;
+  --cn-accent: #b45309;
+  --en-accent: #1d4ed8;
+  --tip-bg: #fffbeb;
+  --tip-bd: #f59e0b;
+  --code-bg: #f1f5f9;
+  --code-bd: #cbd5e1;
+  --code-tx: #064e3b;
+  --link: #2563eb;
+}
+
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+               "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue",
+               Arial, sans-serif;
+  line-height: 1.75;
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ===== Language toggle ===== */
+/* hidden by default; CSS below shows only the active language */
+.lang { display: none !important; }
+body.lang-cn .lang-cn { display: revert !important; }
+body.lang-en .lang-en { display: revert !important; }
+
+/* The floating language switch (top-right) */
+.lang-switch {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 50;
+  display: inline-flex;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  padding: 4px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, .08);
+  user-select: none;
+}
+.lang-switch button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--mute);
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all .18s ease;
+}
+.lang-switch button.active {
+  background: var(--en-accent);
+  color: white;
+  box-shadow: 0 2px 6px rgba(29, 78, 216, .25);
+}
+.lang-switch button:not(.active):hover {
+  background: #f1f5f9;
+  color: var(--ink);
+}
+
+/* ===== Layout ===== */
+.shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 880px);
+  gap: 48px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 40px 24px 80px;
+}
+
+aside.toc {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 16px 16px 24px;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+aside.toc h4 {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mute);
+  margin-bottom: 10px;
+}
+aside.toc ol { list-style: none; counter-reset: tocnum; }
+aside.toc li {
+  counter-increment: tocnum;
+  margin: 4px 0;
+  line-height: 1.45;
+}
+aside.toc a {
+  display: block;
+  padding: 6px 8px;
+  color: var(--sub);
+  text-decoration: none;
+  border-radius: 6px;
+  transition: background .15s, color .15s;
+}
+aside.toc a:hover { background: #f1f5f9; color: var(--ink); }
+aside.toc a::before {
+  content: counter(tocnum) ".";
+  color: var(--mute);
+  margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+main { min-width: 0; }
+
+/* ===== Cover ===== */
+.cover {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+  color: white;
+  padding: 36px 32px;
+  border-radius: 14px;
+  margin-bottom: 36px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, .08);
+}
+.cover h1 {
+  font-size: 1.85rem;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  margin: 0 0 8px;
+}
+.cover .meta {
+  font-size: 0.92rem;
+  color: #cbd5e1;
+  line-height: 1.7;
+  margin-top: 12px;
+}
+.cover .meta code {
+  background: rgba(255, 255, 255, .08);
+  color: #fde68a;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.95em;
+  border: none;
+}
+
+/* ===== Section ===== */
+section.chapter {
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 32px 36px;
+  margin-bottom: 28px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .02);
+}
+section.chapter > h2 {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -.005em;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--rule);
+  margin-bottom: 22px;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+section.chapter > h2 .num {
+  color: var(--en-accent);
+  font-variant-numeric: tabular-nums;
+  display: inline-block !important;   /* always visible */
+}
+
+h3 {
+  font-size: 1.13rem;
+  font-weight: 600;
+  color: var(--cn-accent);
+  margin: 28px 0 12px;
+}
+h4 {
+  font-size: 1.0rem;
+  font-weight: 600;
+  color: var(--sub);
+  margin: 18px 0 8px;
+}
+
+/* ===== Body ===== */
+p, ul, ol { margin: 0 0 12px; }
+p { color: var(--ink); }
+ul { padding-left: 22px; }
+li { margin-bottom: 8px; }
+strong, b { color: var(--ink); font-weight: 600; }
+
+/* ===== Tip ===== */
+.tip {
+  background: var(--tip-bg);
+  border-left: 3px solid var(--tip-bd);
+  padding: 12px 16px;
+  margin: 16px 0;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.95em;
+  color: #78350f;
+}
+.tip::before {
+  content: "💡";
+  margin-right: 8px;
+}
+
+/* ===== Code ===== */
+code {
+  background: var(--code-bg);
+  color: var(--code-tx);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  border: 1px solid var(--code-bd);
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--code-bd);
+  padding: 14px 18px;
+  border-radius: 8px;
+  overflow-x: auto;
+  margin: 12px 0 18px;
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--code-tx);
+}
+
+/* ===== Tables ===== */
+.table-wrap { overflow-x: auto; margin: 12px 0 20px; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.91em;
+}
+th, td {
+  padding: 9px 12px;
+  border: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: top;
+}
+th {
+  background: #f1f5f9;
+  font-weight: 600;
+  color: var(--ink);
+}
+tbody tr:nth-child(even) { background: #fafbfc; }
+td code, th code { font-size: 0.88em; }
+
+/* ===== Image ===== */
+figure {
+  margin: 20px 0;
+  text-align: center;
+}
+figure img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .08);
+}
+figcaption {
+  font-size: 0.85em;
+  color: var(--mute);
+  margin-top: 10px;
+  font-style: italic;
+}
+
+/* ===== Misc ===== */
+hr { border: none; border-top: 1px solid var(--rule); margin: 24px 0; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+footer {
+  text-align: center;
+  color: var(--mute);
+  font-size: 0.85em;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+
+/* ===== Mobile ===== */
+@media (max-width: 900px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 20px 14px 60px;
+  }
+  aside.toc {
+    position: static;
+    max-height: none;
+    order: -1;
+  }
+  section.chapter { padding: 22px 20px; }
+  section.chapter > h2 { font-size: 1.3rem; flex-wrap: wrap; }
+  .cover { padding: 24px 22px; }
+  .cover h1 { font-size: 1.45rem; }
+  body { font-size: 15px; }
+  .lang-switch { top: 10px; right: 10px; }
+}
+</style>
+</head>
+<body class="lang-cn">
+
+<!-- ========== Language switch (floating top-right) ========== -->
+<div class="lang-switch" role="tablist" aria-label="Language">
+  <button data-lang="cn" class="active" type="button">中文</button>
+  <button data-lang="en" type="button">EN</button>
+</div>
+
+<div class="shell">
+
+<!-- ========== TOC ========== -->
+<aside class="toc">
+  <h4>
+    <span class="lang lang-cn">目录</span>
+    <span class="lang lang-en">Contents</span>
+  </h4>
+  <ol>
+    <li><a href="#s1">
+      <span class="lang lang-cn">Pi0 架构与数据流概览</span>
+      <span class="lang lang-en">Pi0 Architecture Overview</span>
+    </a></li>
+    <li><a href="#s2">
+      <span class="lang lang-cn">Attention 概念速览</span>
+      <span class="lang lang-en">Quick Refresher on Attention</span>
+    </a></li>
+    <li><a href="#s3">
+      <span class="lang lang-cn">在仓库中定位推理点</span>
+      <span class="lang lang-en">Locating the Inference Points</span>
+    </a></li>
+    <li><a href="#s4">
+      <span class="lang lang-cn">每一种 Attention 机制的深入思考</span>
+      <span class="lang lang-en">Each Attention Mechanism in Depth</span>
+    </a></li>
+    <li><a href="#s5">
+      <span class="lang lang-cn">模型加载机制的思考</span>
+      <span class="lang lang-en">Thinking Through Model Loading</span>
+    </a></li>
+    <li><a href="#s6">
+      <span class="lang lang-cn">Monkey-Patch 实现细节</span>
+      <span class="lang lang-en">Implementation via Monkey-Patching</span>
+    </a></li>
+    <li><a href="#s7">
+      <span class="lang lang-cn">Attention 张量形状对照表</span>
+      <span class="lang lang-en">Attention Tensor Shape Reference</span>
+    </a></li>
+    <li><a href="#s8">
+      <span class="lang lang-cn">可视化解读指南</span>
+      <span class="lang lang-en">Reading the Figure</span>
+    </a></li>
+    <li><a href="#s9">
+      <span class="lang lang-cn">可视化输出截图</span>
+      <span class="lang lang-en">Visualization Output</span>
+    </a></li>
+    <li><a href="#s10">
+      <span class="lang lang-cn">运行方法</span>
+      <span class="lang lang-en">How to Run</span>
+    </a></li>
+  </ol>
+</aside>
+
+<main>
+
+<!-- ========== Cover ========== -->
+<header class="cover">
+  <h1>
+    <span class="lang lang-cn">Pi0 Attention 可视化 · Mock 推理报告</span>
+    <span class="lang lang-en">Pi0 Attention Visualization · Mock Inference Report</span>
+  </h1>
+  <div class="meta">
+    <span class="lang lang-cn">
+      <b>交付物：</b> <code>mock_viz.py</code> + <code>attention_viz.png</code> + 本网页<br/>
+      <b>运行环境：</b> CPU only · 无需 GPU、无需模型权重
+    </span>
+    <span class="lang lang-en">
+      <b>Deliverables:</b> <code>mock_viz.py</code> + <code>attention_viz.png</code> + this page<br/>
+      <b>Runtime:</b> CPU only · no GPU, no model weights
+    </span>
+  </div>
+</header>
+
+<!-- ========== §1 ========== -->
+<section class="chapter" id="s1">
+  <h2>
+    <span class="num">1.</span>
+    <span class="lang lang-cn">Pi0 架构与数据流概览</span>
+    <span class="lang lang-en">Pi0 Architecture Overview</span>
+  </h2>
+
+  <h3>
+    <span class="lang lang-cn">Pi0 的两大模块</span>
+    <span class="lang lang-en">Two modules of Pi0</span>
+  </h3>
+
+  <p class="lang lang-cn">Pi0 由两个 Transformer 模块组成，它们通过<b>统一的 token 序列</b>耦合在一起：</p>
+  <p class="lang lang-en">Pi0 is built from two Transformer modules that are coupled together through a <b>single unified token sequence</b>:</p>
+
+  <ul>
+    <li>
+      <span class="lang lang-cn"><b>SigLIP ViT</b>（视觉编码器，<code>So400m/14</code> 变体，27 层、16 头）—— 把每张 224×224 的相机图像切成 16×16 = 256 个 patch token。</span>
+      <span class="lang lang-en"><b>SigLIP ViT</b> (vision encoder, <code>So400m/14</code> variant, 27 layers, 16 heads) — splits each 224×224 camera image into 16×16 = 256 patch tokens.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn"><b>Gemma backbone</b>（语言-动作主干，<code>gemma_2b + gemma_300m</code> 双专家、18 层）—— 在 PaliGemma 上接一个 action expert，负责把「视觉 + 语言 + 状态」融合后输出动作。</span>
+      <span class="lang lang-en"><b>Gemma backbone</b> (language-action trunk, <code>gemma_2b + gemma_300m</code> dual experts, 18 layers) — attaches an action-expert head on top of PaliGemma and fuses vision + language + state into actions.</span>
+    </li>
+  </ul>
+
+  <p class="lang lang-cn">序列拼接方式（也是为什么 T=867）：</p>
+  <p class="lang lang-en">How the sequence is concatenated (and why T = 867):</p>
+
+<pre><code>prefix  = 3 cams × 256 image patches + 48 prompt tokens   = 816
+suffix  = 1 state token + 50 action tokens                = 51
+──────────────────────────────────────────────────────────
+full T  = prefix + suffix                                 = 867</code></pre>
+
+  <p class="lang lang-cn">Gemma 在<b>一次</b>自注意力中同时处理 prefix（视觉+语言）和 suffix（动作），因此 attention 矩阵是 <code>(T, S) = (867, 867)</code>。每张相机图像独立过 SigLIP，三个相机共享同一份 ViT 权重。</p>
+  <p class="lang lang-en">Gemma processes prefix (vision + language) and suffix (actions) in a <b>single</b> self-attention pass, so the attention matrix has shape <code>(T, S) = (867, 867)</code>. Each camera image goes through SigLIP independently, and the three cameras share one set of ViT weights.</p>
+</section>
+
+<!-- ========== §2 ========== -->
+<section class="chapter" id="s2">
+  <h2>
+    <span class="num">2.</span>
+    <span class="lang lang-cn">Attention 概念速览</span>
+    <span class="lang lang-en">Quick Refresher on Attention</span>
+  </h2>
+
+  <h3>
+    <span class="lang lang-cn">Attention 在哪一步「发生」？</span>
+    <span class="lang lang-en">Where attention 'happens'</span>
+  </h3>
+
+  <p class="lang lang-cn">Transformer 里每一层的 self-attention 都包含三步：</p>
+  <p class="lang lang-en">Self-attention in each transformer layer consists of three steps:</p>
+
+  <ul>
+    <li>
+      <span class="lang lang-cn"><b>① 投影</b>：把输入 <code>x</code> 经过 <code>Q, K, V</code> 三个矩阵投影成 query、key、value。</span>
+      <span class="lang lang-en"><b>(1) Projection</b>: project the input <code>x</code> through the <code>Q, K, V</code> matrices to obtain query, key and value.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn"><b>② 打分 + softmax</b>：<code>logits = Q · K^T / sqrt(d)</code>，再 <code>probs = softmax(logits)</code>。这一步就是 attention 概率张量的「诞生地」。</span>
+      <span class="lang lang-en"><b>(2) Score + softmax</b>: <code>logits = Q · K^T / sqrt(d)</code>, then <code>probs = softmax(logits)</code>. This is where the attention-probability tensor is born.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn"><b>③ 加权求和</b>：<code>out = probs · V</code>。</span>
+      <span class="lang lang-en"><b>(3) Weighted sum</b>: <code>out = probs · V</code>.</span>
+    </li>
+  </ul>
+
+  <p class="lang lang-cn">可视化的对象正是第 ② 步的 <code>probs</code>：它告诉我们「哪个 query token 在多大程度上看向哪个 key token」。所以「找到模型推理位置」≈「找到 softmax 那一行」。</p>
+  <p class="lang lang-en">The tensor we visualize is exactly <code>probs</code> from step (2): it tells us how strongly each query token attends to each key token. Therefore <b>"finding the model-inference site" ≈ finding the softmax line</b>.</p>
+
+  <figure>
+    <img src="diagrams/16_logits_to_probs.png" alt="Softmax: logits to probs" />
+    <figcaption>
+      <span class="lang lang-cn">Figure: 一组 N=867 的随机 logits 经过 softmax 变成「合为 1 的概率分布」——这就是 mock 内部 <code>_rand_attn</code> 在做的事</span>
+      <span class="lang lang-en">Figure: N=867 random logits become a probability distribution that sums to 1 — exactly what <code>_rand_attn</code> does inside the mock</span>
+    </figcaption>
+  </figure>
+</section>
+
+<!-- ========== §3 ========== -->
+<section class="chapter" id="s3">
+  <h2>
+    <span class="num">3.</span>
+    <span class="lang lang-cn">在仓库中定位推理点</span>
+    <span class="lang lang-en">Locating the Inference Points</span>
+  </h2>
+
+  <h3>
+    <span class="lang lang-cn">两处推理点</span>
+    <span class="lang lang-en">Two pinpointed lines</span>
+  </h3>
+
+  <p class="lang lang-cn">通过在 <code>src/openpi/models/</code> 下 <code>grep softmax</code> / <code>MultiHeadDotProductAttention</code>，精确定位到两行核心代码：</p>
+  <p class="lang lang-en">By <code>grep</code>-ing <code>softmax</code> / <code>MultiHeadDotProductAttention</code> under <code>src/openpi/models/</code>, we pinpoint two lines of code:</p>
+
+  <h4>
+    <span class="lang lang-cn">推理点 A — Gemma backbone</span>
+    <span class="lang lang-en">Point A — Gemma backbone</span>
+  </h4>
+  <p class="lang lang-cn">文件 <code>src/openpi/models/gemma.py</code> 第 228 行，在 <code>class Attention.__call__</code> 内部：</p>
+  <p class="lang lang-en">File <code>src/openpi/models/gemma.py</code>, line 228, inside <code>class Attention.__call__</code>:</p>
+<pre><code>probs = jax.nn.softmax(masked_logits, axis=-1).astype(dtype)
+encoded = jnp.einsum("BKGTS,BSKH->BTKGH", probs, v)</code></pre>
+  <p class="lang lang-cn"><code>probs</code> 形状 <code>(B, K, G, T, S)</code>。因为 Pi0 用了 <b>Grouped Query Attention (GQA)</b>：8 个 query 头共享 1 个 KV 头，所以多了 K 和 G 两个维度（K=1、G=8）。</p>
+  <p class="lang lang-en"><code>probs</code> has shape <code>(B, K, G, T, S)</code>. Because Pi0 uses <b>Grouped Query Attention (GQA)</b> — 8 query heads share 1 KV head — there are two extra dimensions K and G (K = 1, G = 8).</p>
+
+  <h4>
+    <span class="lang lang-cn">推理点 B — SigLIP 视觉编码器</span>
+    <span class="lang lang-en">Point B — SigLIP vision encoder</span>
+  </h4>
+  <p class="lang lang-cn">文件 <code>src/openpi/models/siglip.py</code> 第 88 行，在 <code>class Encoder1DBlock.__call__</code> 内部：</p>
+  <p class="lang lang-en">File <code>src/openpi/models/siglip.py</code>, line 88, inside <code>class Encoder1DBlock.__call__</code>:</p>
+<pre><code>y = out["sa"] = nn.MultiHeadDotProductAttention(
+    num_heads=self.num_heads, ...
+)(y, y)</code></pre>
+  <p class="lang lang-cn">Flax 内置的 <code>MultiHeadDotProductAttention</code> 内部封装了完整的「投影 → softmax → 输出」流程。每一层 attention 形状 <code>(B, num_heads, N_patches, N_patches) = (1, 16, 256, 256)</code>。</p>
+  <p class="lang lang-en">Flax's built-in <code>MultiHeadDotProductAttention</code> wraps the entire "project → softmax → output" pipeline. Each layer's attention has shape <code>(B, num_heads, N_patches, N_patches) = (1, 16, 256, 256)</code>.</p>
+</section>
+
+<!-- ========== §4 ========== -->
+<section class="chapter" id="s4">
+  <h2>
+    <span class="num">4.</span>
+    <span class="lang lang-cn">每一种 Attention 机制的深入思考</span>
+    <span class="lang lang-en">Each Attention Mechanism in Depth</span>
+  </h2>
+
+  <p class="lang lang-cn">上一节只指出了「inference 发生在 softmax 那一行」。但 Pi0 仓库里实际存在 <b>5 种彼此关联但形态不同的 attention 行为</b>，每一种都对 mock 的设计、对最终可视化的形状都有影响。本节逐一分析：是什么、长什么样、为什么这么设计、mock 时怎么处理。</p>
+  <p class="lang lang-en">The previous section only pointed out that "inference happens on the softmax line". But Pi0 actually contains <b>five distinct yet related attention behaviours</b>, each of which affects the design of the mock and the shape of the final visualization. This section analyses them one by one: what they are, what they look like, why they are designed that way, and how the mock handles them.</p>
+
+  <h3>
+    <span class="lang lang-cn">4.1 SigLIP MHSA — 标准多头自注意力</span>
+    <span class="lang lang-en">4.1 SigLIP MHSA — Standard Multi-Head Self-Attention</span>
+  </h3>
+
+  <p class="lang lang-cn"><b>是什么</b>：经典的 Multi-Head Self-Attention，由 Flax 内置的 <code>nn.MultiHeadDotProductAttention</code> 实现。每张 224×224 相机图像被切成 16×16 = 256 个 patch，每个 patch 用一个 1152 维向量表示，27 层 transformer 让 256 个 patch 互相交换信息。</p>
+  <p class="lang lang-en"><b>What it is</b>: classic Multi-Head Self-Attention, implemented via Flax's built-in <code>nn.MultiHeadDotProductAttention</code>. Each 224×224 image is split into 16×16 = 256 patches; each patch is represented by a 1152-dim vector, and 27 transformer layers let the 256 patches exchange information.</p>
+
+  <p class="lang lang-cn"><b>形状</b>：<code>(B=1, heads=16, N=256, N=256)</code>。每个 head 维度 = 1152 / 16 = 72。</p>
+  <p class="lang lang-en"><b>Shape</b>: <code>(B=1, heads=16, N=256, N=256)</code>. Head dim = 1152 / 16 = 72.</p>
+
+  <p class="lang lang-cn"><b>为什么是 vanilla MHSA（不是 GQA、不是 causal）</b>：图像 patch 之间没有「先后顺序」，所以用 full bidirectional；ViT 规模较小（400M），KV 头数 = Query 头数 = 16，没必要省 KV-cache。</p>
+  <p class="lang lang-en"><b>Why vanilla MHSA (not GQA, not causal)</b>: there is no temporal order among image patches, so full bidirectional attention is natural; the ViT is only ~400 M params, with KV heads = Query heads = 16, so there is no need to save KV-cache.</p>
+
+  <p class="lang lang-cn">三个相机共享同一份 ViT 权重（pi0.py:81-91 里只创建了一个 <code>img</code> 模块），但每张图像独立过 27 层（pi0.py:113-114 的 for 循环）；所以收集到的是 <code>3 × 27 = 81</code> 个 attention 张量。Mock 里我们 patch 掉 <code>Encoder1DBlock.__call__</code>，主路径透传 x、侧通道收集一个 random softmax 张量。</p>
+  <p class="lang lang-en">The three cameras share the same ViT weights (pi0.py:81-91 creates a single <code>img</code> module), but each image runs through all 27 layers independently (the for-loop at pi0.py:113-114) — so we collect <code>3 × 27 = 81</code> attention tensors in total. In the mock we patch <code>Encoder1DBlock.__call__</code> so x is passed through unchanged on the main path while a random softmax tensor is collected via a side channel.</p>
+
+  <div class="tip">
+    <span class="lang lang-cn"><b>关键洞察</b>：因为 patch 是 <code>@nn.compact</code> 级别的，patch 之后整个 27 层的 Q/K/V/O Dense 权重都不会被创建（Flax 看到 __call__ 里没有 self.param 调用就跳过参数分配）。这是 SigLIP 部分零权重的关键。</span>
+    <span class="lang lang-en"><b>Key insight</b>: because the patch lives at the <code>@nn.compact</code> level, the Q/K/V/O Dense weights for all 27 layers are never created — Flax sees no <code>self.param</code> calls inside <code>__call__</code> and skips parameter allocation. This is the trick that lets the SigLIP part run with zero weights.</span>
+  </div>
+
+  <figure>
+    <img src="diagrams/13_rollout_convergence.png" alt="SigLIP rollout convergence" />
+    <figcaption>
+      <span class="lang lang-cn">Figure: Attention rollout 在 27 层连乘过程中的<b>中间状态</b>——上排是 256×256 的 rollout 矩阵在第 1/3/6/10/18/27 层的快照；下排是取第一行重整为 16×16 的最终面板形态。可以看到对随机数据，矩阵越乘越「均匀」</span>
+      <span class="lang lang-en">Figure: Intermediate states of attention rollout while multiplying 27 layers together. Top row: the 256×256 rollout matrix after 1, 3, 6, 10, 18, 27 layers. Bottom row: row[0] reshaped to a 16×16 grid (the final-panel form). With random data, the matrix becomes increasingly uniform.</span>
+    </figcaption>
+  </figure>
+
+  <h3>
+    <span class="lang lang-cn">4.2 Gemma 多专家 GQA — 一次 attention 跨两个模型</span>
+    <span class="lang lang-en">4.2 Gemma Multi-Expert GQA — One attention pass across two models</span>
+  </h3>
+
+  <p class="lang lang-cn"><b>是什么</b>：Pi0 把 PaliGemma（语言+视觉主干，2B）和 Action Expert（300M 动作专家）拼成一个「混合专家」transformer。每个 token 来自哪个专家是预先确定的（prefix → PaliGemma，suffix → Action Expert），但它们在<b>一次 attention</b> 里互相看见对方。</p>
+  <p class="lang lang-en"><b>What it is</b>: Pi0 stitches PaliGemma (language + vision trunk, 2 B) and the Action Expert (300 M action specialist) into a single "mixture-of-experts" transformer. Each token's expert assignment is fixed (prefix → PaliGemma, suffix → Action Expert), but they all see each other within a <b>single attention pass</b>.</p>
+
+  <p class="lang lang-cn"><b>形状</b>：<code>(B=1, K=1, G=8, T=867, S=867)</code>。K=1, G=8 来自 <b>Grouped Query Attention</b>：8 个 query 头共享 1 个 KV 头。</p>
+  <p class="lang lang-en"><b>Shape</b>: <code>(B=1, K=1, G=8, T=867, S=867)</code>. K=1 and G=8 come from <b>Grouped Query Attention</b>: 8 query heads share 1 KV head.</p>
+
+  <figure>
+    <img src="diagrams/11_gemma_heads.png" alt="The 8 query heads of one Gemma layer" />
+    <figcaption>
+      <span class="lang lang-cn">Figure: Gemma 第 9 层的<b>原始 probs 张量</b>(1, 1, 8, 867, 867) 长这样 —— 左边 8 个小图是 8 个 query 头各自的 attention 矩阵；右边是沿 head 维度求平均后得到的 (867, 867) 二维图。<b>提取流程第①步</b>就是这次 mean。</span>
+      <span class="lang lang-en">Figure: The <b>raw probs tensor</b> at Gemma layer 9 with shape (1, 1, 8, 867, 867). Left: 8 individual query-head attention matrices. Right: the head-averaged (867, 867) heatmap. <b>Step 1 of extraction</b> is this mean.</span>
+    </figcaption>
+  </figure>
+
+  <p class="lang lang-cn"><b>为什么 GQA</b>：Action Expert 在推理时要循环跑 10 步 flow-matching（<code>sample_actions</code> 里的 while_loop），每一步都需要 prefix 的 K/V。如果用 MHSA (8 KV heads)，KV-cache 是 GQA (1 KV head) 的 <b>8 倍</b>。对于机器人控制器来说，显存预算优先级 &gt; 表达能力的边际收益。</p>
+  <p class="lang lang-en"><b>Why GQA</b>: at inference time the Action Expert runs 10 flow-matching steps in a while-loop (<code>sample_actions</code>), and each step needs the prefix K/V. With MHSA (8 KV heads), KV-cache is <b>8×</b> larger than GQA (1 KV head). For a robot controller, the VRAM budget outweighs the marginal expressivity benefit.</p>
+
+  <figure>
+    <img src="diagrams/05_gqa_vs_mhsa.png" alt="GQA vs MHSA head sharing" />
+    <figcaption>
+      <span class="lang lang-cn">图 5：MHSA vs GQA — 8 个 query 头共享 1 个 KV 头，KV-cache 缩小 8 倍</span>
+      <span class="lang lang-en">Figure 5: MHSA vs GQA — 8 query heads share 1 KV head; KV-cache shrinks 8×</span>
+    </figcaption>
+  </figure>
+
+  <p class="lang lang-cn"><b>多专家的实现细节</b>（看 <code>gemma.py:172-201</code>）：</p>
+  <p class="lang lang-en"><b>Multi-expert implementation details</b> (see <code>gemma.py:172-201</code>):</p>
+
+  <ul>
+    <li>
+      <span class="lang lang-cn">每个专家有自己的 Q/K/V 投影矩阵（PaliGemma 是 2048→256；Action Expert 是 1024→256），但<b>所有专家共用 head_dim=256 和 num_heads / num_kv_heads</b>（断言会检查）。</span>
+      <span class="lang lang-en">Each expert has its own Q/K/V projection matrices (PaliGemma 2048 → 256, Action Expert 1024 → 256), but <b>all experts share head_dim = 256 and the same num_heads / num_kv_heads</b> (asserted at construction time).</span>
+    </li>
+    <li>
+      <span class="lang lang-cn">QKV 投影后，沿 sequence 维度<b>拼接</b>各专家的 q/k/v（<code>jnp.concatenate(..., axis=1)</code>），得到 shape <code>(B, T_total=867, ...)</code>。</span>
+      <span class="lang lang-en">After QKV projection, the q/k/v of each expert are <b>concatenated</b> along the sequence axis (<code>jnp.concatenate(..., axis=1)</code>), yielding shape <code>(B, T_total = 867, ...)</code>.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn">attention 计算是统一的一次：query 来自所有 token，key/value 也来自所有 token，所以 action token 能直接看到图像 patch、prompt token，反之亦然。</span>
+      <span class="lang lang-en">Attention is computed in one unified pass: queries come from all tokens and keys/values come from all tokens too, so action tokens see image patches and prompt tokens directly, and vice versa.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn">输出再按 token 的 expert 归属分段，分别走各自的 <code>attn_vec_einsum</code> 投影回 embed_dim。</span>
+      <span class="lang lang-en">The output is then split back by each token's expert assignment, and each segment is projected back to its embed_dim via its own <code>attn_vec_einsum</code>.</span>
+    </li>
+  </ul>
+
+  <div class="tip">
+    <span class="lang lang-cn"><b>这对 mock 的影响</b>：我们的 patch 直接跳过 Q/K/V/O 投影，但仍然<b>必须保留</b>「按 expert 分段返回」的结构 — 不然下游 <code>_gated_residual</code> 会因 shape 不匹配而崩。看 patch A 的 <code>out = [jnp.array(...) for x, cfg in zip(xs, self.configs)]</code>，那个 list comprehension 就是为了兼容多专家。</span>
+    <span class="lang lang-en"><b>Impact on the mock</b>: our patch skips Q/K/V/O projection entirely, but we <b>must</b> preserve the "return one segment per expert" structure — otherwise the downstream <code>_gated_residual</code> would crash on a shape mismatch. Look at the list comprehension <code>out = [jnp.array(...) for x, cfg in zip(xs, self.configs)]</code> in Patch A; it exists exactly for multi-expert compatibility.</span>
+  </div>
+
+  <h3>
+    <span class="lang lang-cn">4.3 Prefix-LM 掩码 — make_attn_mask 在做什么</span>
+    <span class="lang lang-en">4.3 Prefix-LM Masking — What make_attn_mask Actually Does</span>
+  </h3>
+
+  <p class="lang lang-cn"><b>问题</b>：Gemma 一次 attention 看 867 个 token，但语义上有方向性 — action 应该看到 prompt（去理解任务），prompt 不应该看到 action（避免泄漏）。怎么做？</p>
+  <p class="lang lang-en"><b>Problem</b>: Gemma sees all 867 tokens in one attention pass, but semantically there is a direction — actions should see the prompt (to understand the task), but the prompt should <b>not</b> see actions (to avoid information leak). How is this enforced?</p>
+
+  <p class="lang lang-cn"><b>答案</b>：<code>pi0.make_attn_mask(input_mask, mask_ar)</code>。<code>mask_ar</code> 是一个 bool 数组，标记每个 token 是否「开启新的自回归块」。Pi0 的设置如下：</p>
+  <p class="lang lang-en"><b>Answer</b>: <code>pi0.make_attn_mask(input_mask, mask_ar)</code>. <code>mask_ar</code> is a boolean array marking whether each token starts a new auto-regressive block. Pi0 sets it up like this:</p>
+
+<pre><code>mask_ar = [False] x 816        # prefix tokens (3 cams + prompt) -- bidirectional
+        + [True]                 # state token -- start of new AR block
+        + [True]                 # action 0 -- start of new AR block
+        + [False] x 49           # action 1..49 -- same block as action 0
+
+# inside make_attn_mask:
+cumsum = jnp.cumsum(mask_ar, axis=1)      # block index of each position
+attn_mask[i,j] = (cumsum[j] &lt;= cumsum[i]) # j is in i's block or earlier -> visible</code></pre>
+
+  <p class="lang lang-cn"><b>三段语义解读</b>：</p>
+  <p class="lang lang-en"><b>Three-region semantic reading</b>:</p>
+
+  <ul>
+    <li>
+      <span class="lang lang-cn"><b>prefix → prefix</b>：图像 patch 之间、prompt token 之间、图像与 prompt 之间，全部双向（PaliGemma 的标准做法）。</span>
+      <span class="lang lang-en"><b>prefix → prefix</b>: between image patches, between prompt tokens, and between images and prompt — all fully bidirectional (standard PaliGemma behaviour).</span>
+    </li>
+    <li>
+      <span class="lang lang-cn"><b>state → prefix + state</b>：state token 能看到所有视觉 / 语言信息，但<b>看不到 actions</b>。</span>
+      <span class="lang lang-en"><b>state → prefix + state</b>: the state token sees all vision / language tokens, but <b>cannot see actions</b>.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn"><b>action[i] → prefix + state + 全部 actions[0..49]</b>：所有 50 个 action token 处在<b>同一个 AR 块</b>，可以互相看见 — 这是 flow-matching 模型的特性（不是逐 token 生成，而是 50 个动作一起去噪）。</span>
+      <span class="lang lang-en"><b>action[i] → prefix + state + all actions[0..49]</b>: all 50 action tokens live in the <b>same</b> AR block and can see each other — this is characteristic of flow-matching (the 50 actions are denoised jointly, not generated token-by-token).</span>
+    </li>
+  </ul>
+
+  <div class="tip">
+    <span class="lang lang-cn"><b>对 mock 的影响</b>：mock 只需要确保返回的 attention 形状是 (B,K,G,867,867)，不需要复现这个 mask 模式 — 我们的 _rand_attn 输出的是 uniform random softmax，可视化里看到的是「均匀的彩色噪声」，而真实模型会在这张图上呈现明显的<b>三角块结构</b>。</span>
+    <span class="lang lang-en"><b>Impact on the mock</b>: the mock only needs to produce an attention tensor of shape (B, K, G, 867, 867); it does <b>not</b> need to reproduce the mask pattern. Our <code>_rand_attn</code> emits a uniform random softmax, so the visualisation looks like "uniform colourful noise", while a real model would show a clear <b>triangular block structure</b>.</span>
+  </div>
+
+  <h3>
+    <span class="lang lang-cn">4.4 KV-Cache — 为什么 sample_actions 要分两步</span>
+    <span class="lang lang-en">4.4 KV-Cache — Why sample_actions runs in two passes</span>
+  </h3>
+
+  <p class="lang lang-cn"><b>问题</b>：Flow-matching 默认 10 步迭代，每一步都需要对 (prefix + 当前 action 估计) 跑一次 attention。Prefix 是 816/867 = 94% 的 token，重复算它 10 次是巨大的浪费。</p>
+  <p class="lang lang-en"><b>Problem</b>: flow-matching defaults to 10 iterations; each step needs a full attention pass over (prefix + current action estimate). The prefix is 816 / 867 = 94% of the sequence — recomputing it 10 times is a huge waste.</p>
+
+  <p class="lang lang-cn"><b>解法</b>（见 <code>pi0.py:sample_actions</code>）：</p>
+  <p class="lang lang-en"><b>Solution</b> (see <code>pi0.py:sample_actions</code>):</p>
+
+<pre><code># Pass 1: run prefix only, cache its K and V
+_, kv_cache = self.PaliGemma.llm([prefix_tokens, None], ...)
+
+# Passes 2..11 (10 flow-matching steps): run suffix (51 tokens) only,
+# reusing the cached prefix K/V
+def step(carry):
+    ...
+    self.PaliGemma.llm([None, suffix_tokens], kv_cache=kv_cache, ...)</code></pre>
+
+  <p class="lang lang-cn"><b>这就是 GQA 的实际收益放大点</b>：KV-cache 大小 = <code>batch × prefix_len × K × head_dim × depth × bytes</code> = 1 × 816 × 1 × 256 × 18 × 2 ≈ 7.5 MB（bf16）。如果是 8 KV heads (MHSA)，就是 60 MB。10 步采样里的 K/V 重用累计省下数十 GFLOPs 的算力。</p>
+  <p class="lang lang-en"><b>This is where GQA actually pays off</b>: KV-cache size = <code>batch × prefix_len × K × head_dim × depth × bytes</code> = 1 × 816 × 1 × 256 × 18 × 2 ≈ 7.5 MB (bf16). With 8 KV heads (MHSA) it would be 60 MB. Reusing K/V across the 10 sampling steps saves tens of GFLOPs in total.</p>
+
+  <div class="tip">
+    <span class="lang lang-cn"><b>对 mock 的影响</b>：我们的 mock 只关心<b>单次</b> attention 的形状，不模拟 KV-cache。其实 mock 的 <code>return out, (jnp.zeros(...), jnp.zeros(...))</code> 里的两个 zeros 张量就是 (k_cache, v_cache) 的<b>占位</b>，保证返回 tuple 的结构正确。</span>
+    <span class="lang lang-en"><b>Impact on the mock</b>: the mock only cares about the shape of a <b>single</b> attention pass and does not simulate KV-cache. The two zero tensors in <code>return out, (jnp.zeros(...), jnp.zeros(...))</code> are merely <b>placeholders</b> for (k_cache, v_cache), keeping the return tuple structurally correct.</span>
+  </div>
+
+  <h3>
+    <span class="lang lang-cn">4.5 LoRA 包装 — 微调路径的 attention 长什么样</span>
+    <span class="lang lang-en">4.5 LoRA Wrapping — What attention looks like in the fine-tuning path</span>
+  </h3>
+
+  <p class="lang lang-cn"><b>是什么</b>：openpi 提供了 <code>gemma_2b_lora</code> 和 <code>gemma_300m_lora</code> 变体，把 attention 里的 <code>Einsum</code> 替换成 <code>lora.Einsum</code>，在原权重 W 上加一个低秩更新 α/r · A · B（rank=16 / 32）。</p>
+  <p class="lang lang-en"><b>What it is</b>: openpi ships <code>gemma_2b_lora</code> and <code>gemma_300m_lora</code> variants that swap <code>Einsum</code> for <code>lora.Einsum</code>, adding a low-rank update α/r · A · B (rank = 16 / 32) on top of the base weight W.</p>
+
+  <p class="lang lang-cn"><b>形状上没有任何区别</b>：probs 还是 (B, K, G, T, S)，attention 数学完全不变。区别在<b>参数</b>层面（LoRA 把可训练参数从 2.3B 降到 ~20M），不在<b>计算</b>层面。</p>
+  <p class="lang lang-en"><b>No shape differences</b>: probs is still (B, K, G, T, S), and the attention math is unchanged. The difference is at the <b>parameter</b> level (LoRA drops trainable params from 2.3 B to ~20 M), not at the <b>compute</b> level.</p>
+
+  <div class="tip">
+    <span class="lang lang-cn"><b>对 mock 的影响</b>：可视化形状不受 LoRA 影响，mock 不需要任何特殊处理。如果将来要可视化 LoRA 微调前后 attention 模式的差异，只需要 patch 同一个 <code>_gemma.Attention.__call__</code> — 入口是统一的。</span>
+    <span class="lang lang-en"><b>Impact on the mock</b>: visualisation shape is unaffected by LoRA; the mock needs no special handling. If we later want to visualise the attention pattern before vs after LoRA fine-tuning, the same <code>_gemma.Attention.__call__</code> entry point handles both.</span>
+  </div>
+
+  <h3>
+    <span class="lang lang-cn">5 种 attention 行为对照表</span>
+    <span class="lang lang-en">Summary table of the 5 behaviours</span>
+  </h3>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>#</th><th>Type</th><th>Location</th><th>Shape</th><th>
+        <span class="lang lang-cn">Mock 怎么处理</span>
+        <span class="lang lang-en">How mock handles it</span>
+      </th></tr>
+    </thead>
+    <tbody>
+      <tr><td>4.1</td><td>SigLIP MHSA</td><td><code>siglip.py:88</code></td><td>(1, 16, 256, 256) × 27 × 3 cams</td><td>patch Encoder1DBlock; identity passthrough</td></tr>
+      <tr><td>4.2</td><td>Gemma multi-expert GQA</td><td><code>gemma.py:228</code></td><td>(1, 1, 8, 867, 867) × 18 layers</td><td>patch Attention; per-expert split in out list</td></tr>
+      <tr><td>4.3</td><td>Prefix-LM masking</td><td><code>pi0.py:make_attn_mask</code></td><td>bool (1, 1, 867, 867)</td><td>not mocked; only shapes matter</td></tr>
+      <tr><td>4.4</td><td>KV-cache</td><td><code>gemma.Attention</code></td><td>(K, V) tuple per layer</td><td>zeros placeholder in return</td></tr>
+      <tr><td>4.5</td><td>LoRA wrapping</td><td><code>lora.Einsum</code></td><td>identical to 4.2</td><td>orthogonal; no special handling</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ========== §5 ========== -->
+<section class="chapter" id="s5">
+  <h2>
+    <span class="num">5.</span>
+    <span class="lang lang-cn">模型加载机制的思考</span>
+    <span class="lang lang-en">Thinking Through Model Loading</span>
+  </h2>
+
+  <p class="lang lang-cn">Mentor 要求「加载也要思考」。所谓「加载」在 Pi0 里有<b>三条路径</b>，我们的 mock 实际上<b>完全绕过了它们</b>。本节梳理：真实加载是怎么发生的、内存大头在哪、为什么 mock 不需要这些、以及如果将来要换成 real model 应该改哪里。</p>
+  <p class="lang lang-en">Per the mentor's request to "also think through loading", Pi0 actually has <b>three loading paths</b>, all of which our mock completely <b>bypasses</b>. This section explains how real loading happens, where the memory cost concentrates, why the mock can skip everything, and what to change to switch back to a real model.</p>
+
+  <h3>
+    <span class="lang lang-cn">5.1 三条真实加载路径</span>
+    <span class="lang lang-en">5.1 The three real loading paths</span>
+  </h3>
+
+  <h4>
+    <span class="lang lang-cn">路径 A：JAX/Flax 通过 orbax 加载</span>
+    <span class="lang lang-en">Path A: orbax (JAX/Flax)</span>
+  </h4>
+<pre><code># simplified; see openpi.models.model.restore_params + BaseModelConfig.load
+with ocp.PyTreeCheckpointer() as ckptr:
+    params = ckptr.restore(checkpoint_path, ...)   # PyTree from disk
+model = Pi0Config().load(params)                   # nnx merges params into structure</code></pre>
+  <p class="lang lang-cn"><code>BaseModelConfig.load</code> 内部：用 <code>nnx.eval_shape</code> 拿到模型 graphdef + state 骨架，再用 <code>state.replace_by_pure_dict(params)</code> 把磁盘上的 ndarray 灌进去。</p>
+  <p class="lang lang-en">Inside <code>BaseModelConfig.load</code>: <code>nnx.eval_shape</code> first produces the model's graphdef + state skeleton, then <code>state.replace_by_pure_dict(params)</code> pours the on-disk ndarrays into the skeleton.</p>
+
+  <h4>
+    <span class="lang lang-cn">路径 B：PyTorch 通过 safetensors 加载</span>
+    <span class="lang lang-en">Path B: safetensors (PyTorch)</span>
+  </h4>
+<pre><code># BaseModelConfig.load_pytorch
+model = pi0_pytorch.PI0Pytorch(config=train_config.model)
+safetensors.torch.load_model(model, weight_path)</code></pre>
+  <p class="lang lang-cn">走 <code>openpi.models_pytorch</code> 那条线，参数文件是 .safetensors 格式。</p>
+  <p class="lang lang-en">This goes through <code>openpi.models_pytorch</code>; the weight files are in .safetensors format.</p>
+
+  <h4>
+    <span class="lang lang-cn">路径 C：从头随机初始化（训练第一步用）</span>
+    <span class="lang lang-en">Path C: random init from scratch (training step 0)</span>
+  </h4>
+<pre><code>model = Pi0Config().create(jax.random.key(0))   # all params lecun_normal / zeros init</code></pre>
+  <p class="lang lang-cn">这就是 <code>pi0_config.create</code> 走的路径 — 不读任何文件，Flax 的初始化器直接生成 ~2.3B 个随机数。</p>
+  <p class="lang lang-en">This is the path <code>pi0_config.create</code> takes — no files are read; Flax's initialisers generate ~2.3 B random numbers from scratch.</p>
+
+  <h3>
+    <span class="lang lang-cn">5.2 内存估算 — 为什么不能直接 load</span>
+    <span class="lang lang-en">5.2 Memory estimation — why we cannot just load</span>
+  </h3>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Module</th><th>Params</th><th>bf16</th><th>float32</th><th>Share</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>PaliGemma 2B (gemma_2b)</td><td>~2.0 B</td><td>~4.0 GB</td><td>~8.0 GB</td><td>74%</td></tr>
+      <tr><td>Action Expert (gemma_300m)</td><td>~311 M</td><td>~622 MB</td><td>~1.2 GB</td><td>11%</td></tr>
+      <tr><td>SigLIP So400m/14</td><td>~400 M</td><td>~800 MB</td><td>~1.6 GB</td><td>15%</td></tr>
+      <tr><td><b>Total</b></td><td><b>~2.7 B</b></td><td><b>~5.4 GB</b></td><td><b>~10.8 GB</b></td><td><b>100%</b></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="lang lang-cn">openpi 官方要求 <b>8GB+ VRAM</b> 才能跑推理（README 写明），这就排除了大部分笔记本电脑。即使加载到 CPU 内存（5.4 GB bf16），加上 JAX 的 XLA 编译开销，在笔记本上调试可视化代码的迭代速度也极慢（每次重启 30+ 秒）。</p>
+  <p class="lang lang-en">openpi's official README requires <b>8 GB+ VRAM</b> for inference, which rules out most laptops. Even loading into CPU memory (5.4 GB bf16) plus JAX's XLA compile overhead makes the iteration speed for visualisation development extremely slow (30+ seconds per cold restart).</p>
+
+  <h3>
+    <span class="lang lang-cn">5.3 我们的 Mock 跳过了什么</span>
+    <span class="lang lang-en">5.3 What the mock skips</span>
+  </h3>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>
+        <span class="lang lang-cn">被跳过的内容</span>
+        <span class="lang lang-en">What is skipped</span>
+      </th><th>
+        <span class="lang lang-cn">正常路径下做什么</span>
+        <span class="lang lang-en">Normal-path behaviour</span>
+      </th><th>
+        <span class="lang lang-cn">Mock 如何绕过</span>
+        <span class="lang lang-en">How mock avoids it</span>
+      </th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="lang lang-cn">Orbax checkpoint 读盘</span><span class="lang lang-en">Orbax checkpoint read</span></td>
+        <td><span class="lang lang-cn">~5.4 GB 网络下载 + 磁盘 I/O</span><span class="lang lang-en">~5.4 GB network + disk I/O</span></td>
+        <td><span class="lang lang-cn">根本不导入 orbax</span><span class="lang lang-en">orbax is never imported</span></td>
+      </tr>
+      <tr>
+        <td><span class="lang lang-cn">SigLIP 27 层 Q/K/V/O Dense</span><span class="lang lang-en">SigLIP Q/K/V/O Dense × 27</span></td>
+        <td><span class="lang lang-cn">每层 ~5 M params 在 init 时分配</span><span class="lang lang-en">~5 M params per layer on init</span></td>
+        <td>patch <code>Encoder1DBlock.__call__</code></td>
+      </tr>
+      <tr>
+        <td><span class="lang lang-cn">Gemma 18 层 QKV einsum</span><span class="lang lang-en">Gemma QKV einsum × 18</span></td>
+        <td><span class="lang lang-cn">每层 ~80 M params (gemma_2b)</span><span class="lang lang-en">~80 M params per layer (gemma_2b)</span></td>
+        <td>patch <code>Attention.__call__</code></td>
+      </tr>
+      <tr>
+        <td>Embedder (vocab 257152 × 2048)</td>
+        <td><span class="lang lang-cn">~526 M params (词嵌入)</span><span class="lang lang-en">~526 M params (word embed)</span></td>
+        <td><span class="lang lang-cn">只 init Attention，不构造 gemma.Module 整体</span><span class="lang lang-en">only Attention is init'd</span></td>
+      </tr>
+      <tr>
+        <td>SigLIP patch Conv2D</td>
+        <td>3 × 14 × 14 × 1152 ≈ 678 K params</td>
+        <td><span class="lang lang-cn">只 init Encoder1DBlock</span><span class="lang lang-en">only Encoder1DBlock is init'd</span></td>
+      </tr>
+      <tr>
+        <td>FeedForward in each Block</td>
+        <td>18 × 2 × (2048×16384) ≈ 1.2 B params</td>
+        <td><span class="lang lang-cn">Block 整层不被构造</span><span class="lang lang-en">the Block layer is never built</span></td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="lang lang-cn"><b>核心观察</b>：mock 不是「假装加载了权重」，而是「让需要权重的代码路径根本不被执行」。Flax 的 <code>@nn.compact</code> 设计在这里非常关键 — 只要 __call__ 函数体里没有 <code>self.param(...)</code> 调用，参数就不会被注册到模型状态里。</p>
+  <p class="lang lang-en"><b>Key observation</b>: the mock is not "pretending to have loaded weights"; it makes the weight-needing code paths never execute. Flax's <code>@nn.compact</code> design is crucial here — as long as the <code>__call__</code> body contains no <code>self.param(...)</code> calls, no parameters are registered.</p>
+
+  <h3>
+    <span class="lang lang-cn">5.4 如果将来要换成真实模型，应该改什么</span>
+    <span class="lang lang-en">5.4 Switching back to a real model</span>
+  </h3>
+  <p class="lang lang-cn">假设有一天你拿到了 Pi0 的官方 checkpoint，想做<b>真实 attention 的可视化</b>（不是 mock），需要做这些事：</p>
+  <p class="lang lang-en">Suppose one day you get Pi0's official checkpoint and want to visualise <b>real attention</b> (not the mock). You would need to:</p>
+
+  <ul>
+    <li>
+      <span class="lang lang-cn"><b>① 还原 patch</b>：把 <code>_gemma.Attention.__call__ = _orig_gemma_attn</code>。</span>
+      <span class="lang lang-en"><b>(1) Restore the patches</b>: set <code>_gemma.Attention.__call__ = _orig_gemma_attn</code>.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn"><b>② 改用 <code>Pi0Config().load(params)</code></b> 而不是直接 init 单个 Attention 模块。</span>
+      <span class="lang lang-en"><b>(2) Use <code>Pi0Config().load(params)</code></b> instead of init'ing a standalone Attention module.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn"><b>③ 暴露 attention 概率</b>：因为原始 <code>probs</code> 是局部变量，想拿到它需要用 Flax 的 <code>sow()</code> 机制。</span>
+      <span class="lang lang-en"><b>(3) Expose the attention probabilities</b>: <code>probs</code> is a local variable, so use Flax's <code>sow()</code> mechanism.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn"><b>④ 处理 jit/while_loop</b>：sample_actions 在 jax.lax.while_loop 内做 10 步迭代，Python 端的 list.append 会被 tracing 吞掉。可以改用 <code>jax.pure_callback</code>。</span>
+      <span class="lang lang-en"><b>(4) Handle jit / while_loop</b>: sample_actions iterates inside jax.lax.while_loop; Python-side list.append gets swallowed. Use <code>jax.pure_callback</code> or sow with a mutable collection.</span>
+    </li>
+    <li>
+      <span class="lang lang-cn"><b>⑤ 安装真实依赖</b>：torch、orbax-checkpoint、augmax、safetensors。并解决 orbax 0.11 与 jax 0.7 的兼容问题。</span>
+      <span class="lang lang-en"><b>(5) Install real dependencies</b>: torch, orbax-checkpoint, augmax, safetensors. Resolve the orbax 0.11 vs jax 0.7 incompatibility.</span>
+    </li>
+  </ul>
+
+  <div class="tip">
+    <span class="lang lang-cn"><b>Take-away</b>：当前 mock 是「开发期工具」，未来可以无缝切换到「评估期 real-model 可视化」。两者共享同一份可视化代码，差异只在于「attention 张量从哪里来」。</span>
+    <span class="lang lang-en"><b>Take-away</b>: the current mock is a "development-time tool" that can be swapped in for a "real-model visualiser" without rewriting the visualisation code. The only difference is where the attention tensors come from.</span>
+  </div>
+</section>
+
+<!-- ========== §6 ========== -->
+<section class="chapter" id="s6">
+  <h2>
+    <span class="num">6.</span>
+    <span class="lang lang-cn">Monkey-Patch 实现细节</span>
+    <span class="lang lang-en">Implementation via Monkey-Patching</span>
+  </h2>
+
+  <h3>
+    <span class="lang lang-cn">为什么用 monkey-patch 而不是改源码？</span>
+    <span class="lang lang-en">Why monkey-patch?</span>
+  </h3>
+  <p class="lang lang-cn">Monkey-patch（猴子补丁）指在运行时替换某个对象的方法，而不修改原文件。本任务中我们想要：</p>
+  <p class="lang lang-en">Monkey-patching rebinds a method on an object at runtime without modifying the source file. In this task we want:</p>
+  <ul>
+    <li>
+      <span class="lang lang-cn">不污染 openpi 仓库源码，避免后续 <code>git diff</code> 噪声；</span>
+      <span class="lang lang-en">to leave the openpi repo source untouched, avoiding future <code>git diff</code> noise;</span>
+    </li>
+    <li>
+      <span class="lang lang-cn">替换只在 mock_viz.py 进程内生效，并在结束前还原；</span>
+      <span class="lang lang-en">the substitution to be scoped to the mock_viz.py process and restored before exit;</span>
+    </li>
+    <li>
+      <span class="lang lang-cn">依然让 Flax 的真实 dispatch 路径（<code>init → apply</code>）跑一遍，证明替换确实「接进了管道」。</span>
+      <span class="lang lang-en">to still go through Flax's real dispatch path (<code>init → apply</code>), proving the substitution is actually wired in.</span>
+    </li>
+  </ul>
+
+  <h3>
+    <span class="lang lang-cn">Patch A — 替换 gemma.py:228 的 softmax</span>
+    <span class="lang lang-en">Patch A — Replacing the softmax at gemma.py:228</span>
+  </h3>
+  <p class="lang lang-cn">把 <code>_gemma.Attention.__call__</code> 整个替换掉，避免触发真实的 QKV 投影（那需要 2B 参数的权重矩阵）。新的 __call__ 只做三件事：</p>
+  <p class="lang lang-en">We replace <code>_gemma.Attention.__call__</code> entirely, avoiding the real QKV projection (which would need 2 B parameter weights). The new <code>__call__</code> only does three things:</p>
+<pre><code>def _mock_gemma_attn(self, xs, positions, attn_mask, kv_cache):
+    # 1) derive shapes from the actual input tensors (not hard-coded)
+    T_ = sum(x.shape[1] for x in xs if x is not None)
+    S_ = attn_mask.shape[-1]
+    K_ = self.configs[0].num_kv_heads
+    G_ = self.configs[0].num_heads // K_
+    B_ = attn_mask.shape[0]
+    hd = self.configs[0].head_dim
+
+    # 2) random softmax tensor of the right shape (replaces jax.nn.softmax)
+    probs_np = _rand_attn((B_, K_, G_, T_, S_))
+    collected["gemma"].append(probs_np)
+
+    # 3) return a correctly-shaped mock output so the caller can keep going
+    out = [jnp.array(rng.standard_normal((B_, x.shape[1], cfg.width)).astype(np.float32))
+           if x is not None else None
+           for x, cfg in zip(xs, self.configs)]
+    return out, (jnp.zeros((B_, S_, K_, hd)), jnp.zeros((B_, S_, K_, hd)))
+
+_mock_gemma_attn.compact = True             # preserve the @nn.compact contract
+_gemma.Attention.__call__ = _mock_gemma_attn</code></pre>
+
+  <div class="tip">
+    <span class="lang lang-cn"><b>关键点</b>：形状参数 (T、S、K、G、B) 全部从 <code>self.configs</code> 和入参 <code>.shape</code> 里读，<b>不</b>是写死的常数。这意味着如果以后改了相机数、prompt 长度、Gemma 头数，脚本无需修改，形状会自动跟着变。</span>
+    <span class="lang lang-en"><b>Key point</b>: every shape variable (T, S, K, G, B) is read from <code>self.configs</code> and the input tensors' <code>.shape</code> — <b>nothing</b> is hard-coded. If anyone later changes camera count, prompt length, or Gemma head count, this script needs no edits.</span>
+  </div>
+
+  <h3>
+    <span class="lang lang-cn">Patch B — 替换 siglip.py:88 的 MHSA</span>
+    <span class="lang lang-en">Patch B — Replacing the MHSA at siglip.py:88</span>
+  </h3>
+<pre><code>def _mock_siglip_block(self, x, deterministic=True):
+    B_, L, _ = x.shape
+    # read self.num_heads and the actual sequence length L
+    attn_np = _rand_attn((B_, self.num_heads, L, L))
+    collected["siglip"].append(attn_np)
+    return x, {"sa": x, "+sa": x, "mlp": x, "+mlp": x}
+
+_mock_siglip_block.compact = True
+_siglip.Encoder1DBlock.__call__ = _mock_siglip_block</code></pre>
+  <p class="lang lang-cn"><code>return x, {...}</code> 直接把输入原样返回，意味着 SigLIP 的 27 层「都不做任何变换」——但每一层依然会触发我们的 patch，我们就能收集到 27 层 × 3 相机的 attention 张量。</p>
+  <p class="lang lang-en"><code>return x, {...}</code> simply returns the input unchanged, meaning SigLIP's 27 layers perform "no transformation at all" — yet each layer still triggers our patch, so we collect 27 × 3 attention tensors in total.</p>
+
+  <h3>
+    <span class="lang lang-cn">触发 patch — 经过 Flax 真实 dispatch 路径</span>
+    <span class="lang lang-en">Firing the patches via Flax's real dispatch path</span>
+  </h3>
+<pre><code>gemma_mod = _gemma.Attention(configs=[pali_cfg, act_cfg])
+params_g  = gemma_mod.init(jax.random.key(0), xs_full, pos_full, mask_full, None)
+for _ in range(GEMMA_DEPTH):           # fire all 18 layers
+    gemma_mod.apply(params_g, xs_full, pos_full, mask_full, None)</code></pre>
+  <p class="lang lang-cn"><code>Module.init → Module.apply</code> 是 Flax 标准调用方式。我们的 patch 不创建任何参数，所以 <code>params_g</code> 是空字典，整个调用过程中没有任何权重矩阵被分配。</p>
+  <p class="lang lang-en"><code>Module.init → Module.apply</code> is Flax's standard call pattern. Our patch creates no parameters, so <code>params_g</code> is an empty dict, and not a single weight matrix is allocated through the whole call.</p>
+</section>
+
+<!-- ========== §7 ========== -->
+<section class="chapter" id="s7">
+  <h2>
+    <span class="num">7.</span>
+    <span class="lang lang-cn">Attention 张量形状对照表</span>
+    <span class="lang lang-en">Attention Tensor Shape Reference</span>
+  </h2>
+
+  <p class="lang lang-cn">下面两张表里所有数值都是<b>运行时</b>从 <code>_gemma.get_config()</code> 和 <code>_siglip.decode_variant()</code> 读出来的，<b>无任何硬编码</b>。</p>
+  <p class="lang lang-en">Every number in the two tables below is read <b>at runtime</b> from <code>_gemma.get_config()</code> and <code>_siglip.decode_variant()</code> — <b>nothing is hard-coded</b>.</p>
+
+  <h4>Gemma backbone · probs : (B, K, G, T, S) = (1, 1, 8, 867, 867)</h4>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Dim</th><th>Value</th><th>
+        <span class="lang lang-cn">含义</span>
+        <span class="lang lang-en">Meaning</span>
+      </th><th>Source</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>B</td><td>1</td><td><span class="lang lang-cn">batch 大小</span><span class="lang lang-en">batch size</span></td><td>demo input</td></tr>
+      <tr><td>K</td><td>1</td><td><span class="lang lang-cn">KV 头数 (GQA)</span><span class="lang lang-en">num KV heads</span></td><td><code>pali_cfg.num_kv_heads</code></td></tr>
+      <tr><td>G</td><td>8</td><td><span class="lang lang-cn">每 KV 头下的 query 组</span><span class="lang lang-en">query groups per KV head</span></td><td><code>num_heads / num_kv_heads</code></td></tr>
+      <tr><td>T</td><td>867</td><td><span class="lang lang-cn">query 序列长 = prefix + suffix</span><span class="lang lang-en">query sequence length</span></td><td><code>PREFIX_LEN + SUFFIX_LEN</code></td></tr>
+      <tr><td>S</td><td>867</td><td><span class="lang lang-cn">key 序列长 (自注意力)</span><span class="lang lang-en">key sequence length (self-attn)</span></td><td>= T</td></tr>
+      <tr><td>depth</td><td>18</td><td><span class="lang lang-cn">Transformer 层数</span><span class="lang lang-en">transformer layers</span></td><td><code>pali_cfg.depth</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+  <ul>
+    <li>
+      <span class="lang lang-cn">prefix = 816 = 3 摄像头 × 256 patch + 48 prompt token</span>
+      <span class="lang lang-en">prefix = 816 = 3 cameras × 256 patches + 48 prompt tokens</span>
+    </li>
+    <li>
+      <span class="lang lang-cn">suffix = 51 = 1 state token + 50 action token</span>
+      <span class="lang lang-en">suffix = 51 = 1 state token + 50 action tokens</span>
+    </li>
+  </ul>
+
+  <h4>SigLIP ViT · attn : (B, heads, N, N) = (1, 16, 256, 256)</h4>
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Dim</th><th>Value</th><th>
+        <span class="lang lang-cn">含义</span>
+        <span class="lang lang-en">Meaning</span>
+      </th><th>Source</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>B</td><td>1</td><td><span class="lang lang-cn">batch 大小</span><span class="lang lang-en">batch size</span></td><td>demo input</td></tr>
+      <tr><td>heads</td><td>16</td><td><span class="lang lang-cn">注意力头数</span><span class="lang lang-en">attention heads</span></td><td><code>decode_variant("So400m/14")["num_heads"]</code></td></tr>
+      <tr><td>N</td><td>256</td><td><span class="lang lang-cn">图像 patch 数 = (224/14)²</span><span class="lang lang-en">image patches = (224/14)²</span></td><td><code>(IMG_RES // patch_size)²</code></td></tr>
+      <tr><td>depth</td><td>27</td><td><span class="lang lang-cn">ViT 层数</span><span class="lang lang-en">ViT layers</span></td><td><code>decode_variant("So400m/14")["depth"]</code></td></tr>
+      <tr><td>cameras</td><td>3</td><td><span class="lang lang-cn">三摄像头共享权重</span><span class="lang lang-en">three cameras share weights</span></td><td><code>IMAGE_KEYS</code></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- ========== §8 ========== -->
+<section class="chapter" id="s8">
+  <h2>
+    <span class="num">8.</span>
+    <span class="lang lang-cn">可视化解读指南</span>
+    <span class="lang lang-en">Reading the Figure</span>
+  </h2>
+
+  <p class="lang lang-cn"><code>attention_viz.png</code> 一共包含 <b>6 个面板</b>，上下两行排布。下面逐一解释「这张图想说什么 / 应该看什么」。</p>
+  <p class="lang lang-en"><code>attention_viz.png</code> contains <b>6 panels</b> arranged in two rows. The list below explains, for each panel, what the picture says and what to look at.</p>
+
+  <div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Panel</th><th>
+        <span class="lang lang-cn">内容与看点</span>
+        <span class="lang lang-en">Content &amp; what to look at</span>
+      </th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="lang lang-cn">左上 (Top-left)</span><span class="lang lang-en">Top-left</span></td>
+        <td>
+          <span class="lang lang-cn">Gemma 第 9 层的完整 attention 矩阵 (867×867)。横轴 key、纵轴 query，颜色越亮 = 权重越大（log 色阶）。白色细线把 6 个 token 段分开；真实模型里 action token 行 (817–866) 应当主要看向 prompt 列 (768–815)。</span>
+          <span class="lang lang-en">Gemma's layer-9 full attention matrix (867×867). Key on x-axis, query on y-axis; brighter = larger weight (log scale). White lines separate the 6 token segments. In a real model, action-token rows (817–866) should mostly attend to prompt columns (768–815).</span>
+        </td>
+      </tr>
+      <tr>
+        <td><span class="lang lang-cn">中上 (Top-mid)</span><span class="lang lang-en">Top-mid</span></td>
+        <td>
+          <span class="lang lang-cn">Action token → prefix 的 cross-attention 显著性（横向条形图）。纵轴是 prefix 的 token 索引，横轴是 action token 在该位置的平均 attention。</span>
+          <span class="lang lang-en">Cross-attention saliency from action tokens → prefix (horizontal bar). Y-axis is the prefix-token index; x-axis is the average attention each action token places on that position.</span>
+        </td>
+      </tr>
+      <tr>
+        <td><span class="lang lang-cn">右上 (Top-right)</span><span class="lang lang-en">Top-right</span></td>
+        <td>
+          <span class="lang lang-cn">Per-layer 平均 attention 熵曲线。熵越高 → attention 越分散；熵越低 → 越聚焦。</span>
+          <span class="lang lang-en">Per-layer mean attention entropy. Higher entropy → more diffuse attention; lower entropy → more focused.</span>
+        </td>
+      </tr>
+      <tr>
+        <td><span class="lang lang-cn">下方三图 (Bottom row)</span><span class="lang lang-en">Bottom row</span></td>
+        <td>
+          <span class="lang lang-cn">三个摄像头（base / left wrist / right wrist）各自的 SigLIP attention rollout。16×16 网格对应 224×224 图像下采样到 14 px patch；亮色 = 该 patch 被关注得多。</span>
+          <span class="lang lang-en">SigLIP attention rollout for each camera (base / left wrist / right wrist). The 16×16 grid corresponds to a 224×224 image down-sampled to 14-px patches; brighter = that patch is attended more.</span>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>
+    <span class="lang lang-cn">面板背后的中间结果  ·  Intermediate steps behind each panel</span>
+    <span class="lang lang-en">Intermediate steps behind each panel</span>
+  </h3>
+
+  <h4>
+    <span class="lang lang-cn">左上面板：(867, 867) → 下采样 → log 色阶</span>
+    <span class="lang lang-en">Top-left panel: (867, 867) → downsample → log scale</span>
+  </h4>
+  <p class="lang lang-cn">取了 layer 9 的 head-averaged 矩阵后，要经过下面三步才变成最终面板：</p>
+  <p class="lang lang-en">After head-averaging at layer 9, the matrix passes through three more steps before becoming the final panel:</p>
+  <figure>
+    <img src="diagrams/12_gemma_pipeline.png" alt="Gemma main-panel extraction pipeline" />
+    <figcaption>
+      <span class="lang lang-cn">Figure: 左上面板的<b>四步生成过程</b>——①完整 867×867 在线性色阶下几乎全黑（值太小）；②下采样到 217×217 加快渲染；③改成 log 色阶才能看出结构；④叠加 token 段分隔线。每一步都直接对应 mock_viz.py 里的几行代码。</span>
+      <span class="lang lang-en">Figure: The <b>four-step process</b> behind the top-left panel — (1) the full 867×867 in linear color is nearly all black (values too small); (2) downsample to 217×217 for faster rendering; (3) switch to log color to bring out structure; (4) overlay token-segment dividers. Each step corresponds to a few lines in mock_viz.py.</span>
+    </figcaption>
+  </figure>
+
+  <h4>
+    <span class="lang lang-cn">中上面板：(867,867) → 切片 → mean → 条形图</span>
+    <span class="lang lang-en">Top-mid panel: (867, 867) → slice → mean → bar</span>
+  </h4>
+  <figure>
+    <img src="diagrams/14_cross_attn_extract.png" alt="Cross-attention extraction pipeline" />
+    <figcaption>
+      <span class="lang lang-cn">Figure: 中上面板的<b>四步生成过程</b>——①从完整 attention 中切出 action 行 × prefix 列的矩形区域；②得到 (50, 816) 的切片；③沿 action 维度求 mean 得到 1D 显著性；④画成横向条形图，加段背景色。Mock 数据基本平坦；真实模型里 prompt 段 (768–815) 会显著抬高。</span>
+      <span class="lang lang-en">Figure: The <b>four-step process</b> behind the top-mid panel — (1) slice the action-row × prefix-col rectangle out of the full attention matrix; (2) obtain the (50, 816) slice; (3) mean over the action axis to get a 1D saliency; (4) plot as horizontal bars with segment-colour backgrounds. The mock looks flat; a real model would spike in the prompt region (768–815).</span>
+    </figcaption>
+  </figure>
+
+  <h4>
+    <span class="lang lang-cn">右上面板：每层算一个熵值 → 18 点折线</span>
+    <span class="lang lang-en">Top-right panel: per-layer entropy → 18-point curve</span>
+  </h4>
+  <figure>
+    <img src="diagrams/15_entropy_layers.png" alt="Per-layer attention entropy and distributions" />
+    <figcaption>
+      <span class="lang lang-cn">Figure: 右上面板的<b>计算过程</b>——左侧是 18 层各自的平均 attention 熵曲线（公式见图内）；右侧是 layer 0 / 9 / 17 三层 attention 值的分布直方图，说明随层数变化 mock 用 temperature 让分布逐步收紧。</span>
+      <span class="lang lang-en">Figure: The <b>calculation</b> behind the top-right panel — left: mean attention entropy of each of the 18 layers (formula inset); right: histograms of attention values at layers 0 / 9 / 17, showing how the mock's temperature schedule sharpens the distribution layer by layer.</span>
+    </figcaption>
+  </figure>
+</section>
+
+<!-- ========== §9 ========== -->
+<section class="chapter" id="s9">
+  <h2>
+    <span class="num">9.</span>
+    <span class="lang lang-cn">可视化输出截图</span>
+    <span class="lang lang-en">Visualization Output</span>
+  </h2>
+
+  <p class="lang lang-cn"><b>文件</b>：<code>attention_viz.png</code> · <b>分辨率</b>：约 3300×2300 px (160 dpi) · <b>布局</b>：3 × 2 面板 + 顶部标题 + 底部图例。</p>
+  <p class="lang lang-en"><b>File</b>: <code>attention_viz.png</code> · <b>Resolution</b>: ~3300×2300 px (160 dpi) · <b>Layout</b>: 3 × 2 panels + top title + bottom legend.</p>
+
+  <figure>
+    <img src="attention_viz.png" alt="Pi0 attention visualization output, 6-panel layout" />
+    <figcaption>
+      <span class="lang lang-cn">图：attention_viz.png — Pi0 attention 热力图（mock 随机推理）。</span>
+      <span class="lang lang-en">Figure: attention_viz.png — Pi0 attention maps with mocked random inference.</span>
+    </figcaption>
+  </figure>
+</section>
+
+<!-- ========== §10 ========== -->
+<section class="chapter" id="s10">
+  <h2>
+    <span class="num">10.</span>
+    <span class="lang lang-cn">运行方法</span>
+    <span class="lang lang-en">How to Run</span>
+  </h2>
+
+  <h3>
+    <span class="lang lang-cn">一次性环境准备</span>
+    <span class="lang lang-en">One-time setup</span>
+  </h3>
+  <p class="lang lang-cn">在 conda 里创建新环境并安装 8 个依赖（CPU-only，无 GPU 包）：</p>
+  <p class="lang lang-en">Create a new conda environment and install 8 lightweight dependencies (CPU-only, no GPU package):</p>
+<pre><code>conda create -n openpi_mock python=3.11 -y
+conda run -n openpi_mock pip install "jax[cpu]" "flax==0.10.2" \
+    "numpy&lt;2.0.0" einops "jaxtyping==0.2.36" beartype \
+    "ml_collections==1.0.0" matplotlib</code></pre>
+
+  <div class="tip">
+    <span class="lang lang-cn"><b>小坑提示</b>：openpi 的 <code>pyproject.toml</code> 锁定 <code>orbax-checkpoint==0.11.13</code>，它与新版 jax (0.7+) 不兼容。因为我们的 mock 脚本绕开了 <code>openpi.models.model</code>（也就绕开了 orbax / torch），所以无需安装这些重依赖。</span>
+    <span class="lang lang-en"><b>Gotcha</b>: openpi's <code>pyproject.toml</code> pins <code>orbax-checkpoint==0.11.13</code>, which is incompatible with recent JAX (0.7+). Because our mock bypasses <code>openpi.models.model</code> (and therefore orbax / torch), those heavy deps are not needed.</span>
+  </div>
+
+  <h3>
+    <span class="lang lang-cn">运行命令</span>
+    <span class="lang lang-en">Run command</span>
+  </h3>
+<pre><code>cd /home/hqm/Documents/openpi
+conda run -n openpi_mock python mock_viz.py</code></pre>
+
+  <h3>
+    <span class="lang lang-cn">预期终端输出</span>
+    <span class="lang lang-en">Expected terminal output</span>
+  </h3>
+<pre><code>Firing patches …
+  Gemma   probs : (18, 1, 1, 8, 867, 867)
+  SigLIP  attn  : 3 cams × 27 layers × (1, 16, 256, 256)
+
+Saved → /home/hqm/Documents/openpi/attention_viz.png</code></pre>
+  <p class="lang lang-cn">CPU 上耗时 10–30 秒，主要时间花在矩阵 rollout 连乘和 matplotlib 渲染上。</p>
+  <p class="lang lang-en">On CPU it takes 10–30 seconds; most of that time is spent on the matrix-rollout multiplication chain and matplotlib rendering.</p>
+</section>
+
+<footer>
+  <span class="lang lang-cn">—— 报告结束 ——</span>
+  <span class="lang lang-en">—— End of report ——</span>
+  <br/>
+  <small>
+    <span class="lang lang-cn">Mock 可视化任务 · CPU 即可 · 无需模型权重</span>
+    <span class="lang lang-en">Mock visualisation task · CPU only · no model weights</span>
+  </small>
+</footer>
+
+</main>
+</div>
+
+<script>
+// ===== Language toggle logic =====
+(function () {
+  const buttons = document.querySelectorAll('.lang-switch button');
+  const body = document.body;
+
+  function setLang(lang) {
+    body.classList.toggle('lang-cn', lang === 'cn');
+    body.classList.toggle('lang-en', lang === 'en');
+    buttons.forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+    document.documentElement.setAttribute('lang', lang === 'cn' ? 'zh-CN' : 'en');
+    try { localStorage.setItem('mockviz.lang', lang); } catch (e) {}
+  }
+
+  // restore saved preference
+  let saved = 'cn';
+  try { saved = localStorage.getItem('mockviz.lang') || 'cn'; } catch (e) {}
+  setLang(saved);
+
+  // bind clicks
+  buttons.forEach(b => {
+    b.addEventListener('click', () => setLang(b.dataset.lang));
+  });
+
+  // keyboard shortcut: press "L" to toggle
+  document.addEventListener('keydown', (e) => {
+    if (e.key && e.key.toLowerCase() === 'l' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // skip if typing in input/textarea
+      const tag = (document.activeElement?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea') return;
+      const next = body.classList.contains('lang-cn') ? 'en' : 'cn';
+      setLang(next);
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
